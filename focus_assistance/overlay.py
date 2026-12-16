@@ -6,7 +6,7 @@ import cv2
 
 from .engine import MESSAGES, Distraction, EngineOutput, FocusState, Observation
 
-__all__ = ["draw_hud", "reason_label"]
+__all__ = ["draw_debug_eyes", "draw_hud", "reason_label"]
 
 PANEL = (16, 18, 22)
 BORDER = (62, 66, 76)
@@ -134,6 +134,46 @@ def _draw_box(
         1,
         cv2.LINE_AA,
     )
+
+
+def draw_debug_eyes(
+    frame,
+    observation: Observation,
+    eye_closed_threshold: float,
+) -> None:
+    """Bake a magnified eye crop and EAR/limit into the main frame."""
+
+    if observation.eye_box is None:
+        return
+    height, width = frame.shape[:2]
+    x1 = max(0, min(width - 1, round(observation.eye_box[0] * width)))
+    y1 = max(0, min(height - 1, round(observation.eye_box[1] * height)))
+    x2 = max(0, min(width - 1, round(observation.eye_box[2] * width)))
+    y2 = max(0, min(height - 1, round(observation.eye_box[3] * height)))
+    pad_x = max(10, int((x2 - x1) * 1.5))
+    pad_y = max(10, int((y2 - y1) * 1.5))
+    x1, y1 = max(0, x1 - pad_x), max(0, y1 - pad_y)
+    x2, y2 = min(width, x2 + pad_x), min(height, y2 + pad_y)
+    crop = frame[y1:y2, x1:x2]
+    if crop.size == 0:
+        return
+
+    panel_w = min(320, max(200, width // 3))
+    panel_h = max(120, int(panel_w * 0.56))
+    px = max(8, width - panel_w - 16)
+    py = 100
+    _panel(frame, px - 8, py - 26, px + panel_w + 8, py + panel_h + 36, alpha=0.80)
+    frame[py : py + panel_h, px : px + panel_w] = cv2.resize(
+        crop, (panel_w, panel_h), interpolation=cv2.INTER_CUBIC
+    )
+    cv2.rectangle(frame, (px, py), (px + panel_w, py + panel_h), GREEN, 2)
+    _put(frame, "EYES (debug)", (px + 8, py + 20), scale=0.45, color=GREEN)
+    if observation.ear is not None:
+        label = f"EAR {observation.ear:.2f} / limit {eye_closed_threshold:.2f}"
+    else:
+        label = f"EAR -- / limit {eye_closed_threshold:.2f}"
+    _put_right(frame, label, px + panel_w - 8, py + panel_h - 10, scale=0.42, color=TEXT)
+    _draw_box(frame, observation.eye_box, width, height, thickness=2, label="EYES")
 
 
 def draw_hud(

@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="open a magnified eye view showing the EAR and its limit",
     )
+    parser.add_argument(
+        "--eye-closed-threshold",
+        type=float,
+        default=None,
+        help="override the eye-closed EAR limit (default: auto, capped at 0.22)",
+    )
     parser.add_argument("--screenshot", type=Path, default=None, help="save a HUD screenshot")
     parser.add_argument(
         "--screenshot-at",
@@ -87,17 +93,14 @@ def _build_renderer(
 ):
     import cv2
 
-    from .overlay import draw_hud
+    from .overlay import draw_debug_eyes, draw_hud
 
     eye_threshold = config.eye_closed if config is not None else 0.22
     phone_confidence = config.phone_confidence if config is not None else 0.45
     phone_min_area = config.phone_min_area if config is not None else 0.006
-    debug_window = "Focus Assistance - eyes"
 
     if not headless:
         cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
-        if debug_eyes:
-            cv2.namedWindow(debug_window, cv2.WINDOW_NORMAL)
     state = {"saved": False}
 
     def render(frame, observation, output, now, ui):
@@ -112,35 +115,8 @@ def _build_renderer(
             phone_confidence_threshold=phone_confidence,
             phone_min_area=phone_min_area,
         )
-        if not headless and debug_eyes and observation.eye_box is not None:
-            height, width = frame.shape[:2]
-            x1 = max(0, round(observation.eye_box[0] * width))
-            y1 = max(0, round(observation.eye_box[1] * height))
-            x2 = min(width, round(observation.eye_box[2] * width))
-            y2 = min(height, round(observation.eye_box[3] * height))
-            pad_x = max(10, int((x2 - x1) * 1.5))
-            pad_y = max(10, int((y2 - y1) * 1.5))
-            x1, y1 = max(0, x1 - pad_x), max(0, y1 - pad_y)
-            x2, y2 = min(width, x2 + pad_x), min(height, y2 + pad_y)
-            crop = frame[y1:y2, x1:x2]
-            if crop.size:
-                crop = cv2.resize(crop, (320, 180), interpolation=cv2.INTER_CUBIC)
-                cv2.rectangle(crop, (0, 0), (320, 26), (18, 18, 18), -1)
-                if observation.ear is not None:
-                    label = f"EAR {observation.ear:.2f} / limit {eye_threshold:.2f}"
-                else:
-                    label = "EAR -- / limit "
-                cv2.putText(
-                    crop,
-                    label,
-                    (8, 20),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.52,
-                    (238, 240, 242),
-                    1,
-                    cv2.LINE_AA,
-                )
-                cv2.imshow(debug_window, crop)
+        if not headless and debug_eyes:
+            draw_debug_eyes(frame, observation, eye_threshold)
         if not headless:
             cv2.imshow(WINDOW_TITLE, frame)
         if args.screenshot and not state["saved"] and now >= args.screenshot_at:
@@ -178,6 +154,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     engine = FocusEngine(config)
+    if args.eye_closed_threshold is not None:
+        engine.config.eye_closed = args.eye_closed_threshold
     logger = SessionLogger(None if str(args.log) == "-" else args.log)
     speech = Speech(enabled=not args.no_audio)
 
