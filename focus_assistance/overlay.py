@@ -194,7 +194,14 @@ def draw_hud(
     _put(frame, "Eyes", (36, panel_y2 - 88), scale=0.46)
     _bar(frame, 112, panel_y2 - 96, 186, 10, eye_fraction, eye_color)
     if observation.ear is not None:
-        _put_right(frame, f"{observation.ear:.2f}", 356, panel_y2 - 84, scale=0.42, color=MUTED)
+        _put_right(
+            frame,
+            f"{observation.ear:.2f} / {eye_closed_threshold:.2f}",
+            356,
+            panel_y2 - 84,
+            scale=0.42,
+            color=MUTED,
+        )
 
     gaze = abs(observation.gaze_offset) if observation.gaze_offset is not None else 0.0
     gaze_fraction = 1.0 - min(1.0, gaze / 0.6)
