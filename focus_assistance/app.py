@@ -47,6 +47,7 @@ class Session:
         self._poll_keys = poll_keys
         self._on_key = on_key
         self._virtual_now = 0.0
+        self._started = 0.0 if virtual_clock else time.monotonic()
         self._last_frame_time: float | None = None
         self._missing_frames = 0
         self._running = True
@@ -93,7 +94,7 @@ class Session:
 
             if self._logger is not None:
                 self._logger.log(
-                    timestamp=now,
+                    timestamp=now - self._started,
                     state=output.state,
                     reasons=output.reasons,
                     observation=obs,
