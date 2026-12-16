@@ -91,6 +91,8 @@ def _build_renderer(args: argparse.Namespace, headless: bool):
     def poll_keys() -> Optional[str]:
         if headless:
             return None
+        if cv2.getWindowProperty(WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
+            return "q"
         return _KEYS.get(cv2.waitKey(1) & 0xFF)
 
     return render, poll_keys, state
@@ -166,11 +168,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             perception.release()
             return 2
 
-    print(
-        f"Focus Assistance {__version__} — {'simulated' if args.simulate else f'camera {args.camera}'}"
-        " — press Q in the window to quit.",
-        file=sys.stderr,
-    )
+    mode = "simulated" if args.simulate else f"camera {args.camera}"
+    hint = "headless" if args.headless else "press Q in the window to quit"
+    print(f"Focus Assistance {__version__} — {mode} — {hint}.", file=sys.stderr)
     try:
         return Session(
             source,

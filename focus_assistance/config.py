@@ -26,10 +26,10 @@ def load_config(path: str | Path | None = None) -> EngineConfig:
             raise FileNotFoundError(f"config file not found: {config_path}")
         payload = json.loads(config_path.read_text(encoding="utf-8"))
 
+    if not isinstance(payload, dict):
+        raise ValueError("config must be a JSON object")
     known = set(EngineConfig.__dataclass_fields__)
     unknown = sorted(set(payload) - known)
     if unknown:
         raise ValueError("unknown config key(s): " + ", ".join(unknown))
-    if not isinstance(payload, dict):
-        raise ValueError("config must be a JSON object")
     return EngineConfig(**payload)
