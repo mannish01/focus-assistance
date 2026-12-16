@@ -64,12 +64,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _build_renderer(args: argparse.Namespace):
+def _build_renderer(args: argparse.Namespace, headless: bool):
     import cv2
 
     from .overlay import draw_hud
 
-    cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
+    if not headless:
+        cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
     state = {"saved": False}
 
     def render(frame, observation, output, now, ui):
@@ -81,12 +82,15 @@ def _build_renderer(args: argparse.Namespace):
             muted=ui["muted"],
             paused=ui["paused"],
         )
-        cv2.imshow(WINDOW_TITLE, frame)
+        if not headless:
+            cv2.imshow(WINDOW_TITLE, frame)
         if args.screenshot and not state["saved"] and now >= args.screenshot_at:
             cv2.imwrite(str(args.screenshot), frame)
             state["saved"] = True
 
     def poll_keys() -> Optional[str]:
+        if headless:
+            return None
         return _KEYS.get(cv2.waitKey(1) & 0xFF)
 
     return render, poll_keys, state
@@ -120,9 +124,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         from .simulated import NullSource, SimulatedPerception, SimulatedSource
 
         perception = SimulatedPerception(fps=args.fps)
-        if args.headless:
+        if args.headless and not args.screenshot:
             source = NullSource()
         else:
+            # Keep frames when a screenshot is requested so the HUD can be baked in.
             source = SimulatedSource(perception, width=args.width, height=args.height)
         virtual_clock = True
     else:
@@ -150,12 +155,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     renderer = None
     poll_keys = None
     screenshot_state = {"saved": False}
-    if args.headless:
-        if args.screenshot:
-            print("focus-assistance: --screenshot needs the preview window; ignoring.", file=sys.stderr)
-    else:
+    if not args.headless or args.screenshot:
         try:
-            renderer, poll_keys, screenshot_state = _build_renderer(args)
+            renderer, poll_keys, screenshot_state = _build_renderer(args, args.headless)
         except ImportError as exc:
             print(f"focus-assistance: {exc}", file=sys.stderr)
             logger.close()

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Focus Assistance logo">
+  <rect width="512" height="512" rx="112" fill="#12151a"/>
+  <rect x="26" y="26" width="460" height="460" rx="92" fill="none" stroke="#1e2430" stroke-width="8"/>
+  <path d="M92 268c62-66 266-66 328 0s-124 96-164 96S92 334 92 268z"
+        fill="none" stroke="#5ad68a" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="256" cy="268" r="44" fill="#5ad68a"/>
+  <circle cx="256" cy="268" r="17" fill="#12151a"/>
+  <rect x="326" y="316" width="70" height="118" rx="18" fill="#f0be5a"/>
+  <rect x="340" y="334" width="42" height="76" rx="9" fill="#12151a"/>
+</svg>
