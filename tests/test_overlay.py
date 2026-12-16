@@ -1,9 +1,9 @@
 """Smoke tests that need OpenCV; skipped in lightweight CI."""
 
-import numpy as np
 import pytest
 
 cv2 = pytest.importorskip("cv2")
+np = pytest.importorskip("numpy")
 
 from focus_assistance.engine import (
     Distraction,
