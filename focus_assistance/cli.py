@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from . import __version__
@@ -153,9 +154,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"focus-assistance: {exc}", file=sys.stderr)
         return 2
 
-    engine = FocusEngine(config)
     if args.eye_closed_threshold is not None:
-        engine.config.eye_closed = args.eye_closed_threshold
+        config = replace(
+            config,
+            eye_closed=args.eye_closed_threshold,
+            eye_open=max(config.eye_open, args.eye_closed_threshold + 0.05),
+        )
+
+    engine = FocusEngine(config)
     logger = SessionLogger(None if str(args.log) == "-" else args.log)
     speech = Speech(enabled=not args.no_audio)
 
