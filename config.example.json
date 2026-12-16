@@ -1,0 +1,10 @@
+{
+  "eye_closed_seconds": 1.5,
+  "gaze_seconds": 2.0,
+  "phone_seconds": 1.5,
+  "no_face_seconds": 3.0,
+  "alert_cooldown": 10.0,
+  "max_alerts_per_minute": 6,
+  "phone_confidence": 0.45,
+  "phone_min_area": 0.006
+}

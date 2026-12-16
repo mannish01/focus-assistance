@@ -1,0 +1,190 @@
+"""Command line entry point."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Optional, Sequence
+
+from . import __version__
+from .app import Session
+from .config import load_config
+from .engine import FocusEngine
+from .session_logger import SessionLogger
+from .speech import Speech
+
+WINDOW_TITLE = "Focus Assistance"
+
+_KEYS = {
+    27: "q",
+    ord("q"): "q",
+    ord("Q"): "q",
+    ord("m"): "m",
+    ord("M"): "m",
+    ord("p"): "p",
+    ord("P"): "p",
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="focus-assistance",
+        description=(
+            "Real-time desk focus monitor. Detects a closed face, eyes, looking away, "
+            "or phone use and adds a visual + spoken alert."
+        ),
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument("--camera", type=int, default=0, help="camera index")
+    parser.add_argument(
+        "--simulate",
+        action="store_true",
+        help="run on a scripted synthetic scene instead of a camera",
+    )
+    parser.add_argument("--headless", action="store_true", help="no preview window")
+    parser.add_argument("--max-frames", type=int, default=0, help="stop after N frames (0 = until quit)")
+    parser.add_argument("--fps", type=int, default=30, help="capture / demo frame rate")
+    parser.add_argument("--width", type=int, default=1280, help="capture width")
+    parser.add_argument("--height", type=int, default=720, help="capture height")
+    parser.add_argument("--model", default="yolov8n.pt", help="YOLO model name or path")
+    parser.add_argument("--phone-interval", type=int, default=2, help="run YOLO every N frames")
+    parser.add_argument("--config", type=Path, default=None, help="path to a JSON config")
+    parser.add_argument("--log", type=Path, default=Path("session.csv"), help="CSV session log ('-' disables)")
+    parser.add_argument("--no-audio", action="store_true", help="disable spoken alerts")
+    parser.add_argument("--screenshot", type=Path, default=None, help="save a HUD screenshot")
+    parser.add_argument(
+        "--screenshot-at",
+        type=float,
+        default=11.0,
+        help="time at which to save --screenshot",
+    )
+    parser.add_argument("--list-cameras", action="store_true", help="list openable cameras and exit")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    return parser
+
+
+def _build_renderer(args: argparse.Namespace):
+    import cv2
+
+    from .overlay import draw_hud
+
+    cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
+    state = {"saved": False}
+
+    def render(frame, observation, output, now, ui):
+        draw_hud(
+            frame,
+            observation,
+            output,
+            fps=ui["fps"],
+            muted=ui["muted"],
+            paused=ui["paused"],
+        )
+        cv2.imshow(WINDOW_TITLE, frame)
+        if args.screenshot and not state["saved"] and now >= args.screenshot_at:
+            cv2.imwrite(str(args.screenshot), frame)
+            state["saved"] = True
+
+    def poll_keys() -> Optional[str]:
+        return _KEYS.get(cv2.waitKey(1) & 0xFF)
+
+    return render, poll_keys, state
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    if args.list_cameras:
+        from .capture import list_cameras
+
+        cameras = list_cameras()
+        if not cameras:
+            print("No cameras opened. Check permissions or try another --camera.")
+            return 1
+        for index, width, height in cameras:
+            print(f"camera {index}: {width}x{height}")
+        return 0
+
+    try:
+        config = load_config(args.config)
+    except (OSError, ValueError) as exc:
+        print(f"focus-assistance: {exc}", file=sys.stderr)
+        return 2
+
+    engine = FocusEngine(config)
+    logger = SessionLogger(None if str(args.log) == "-" else args.log)
+    speech = Speech(enabled=not args.no_audio)
+
+    if args.simulate:
+        from .simulated import NullSource, SimulatedPerception, SimulatedSource
+
+        perception = SimulatedPerception(fps=args.fps)
+        if args.headless:
+            source = NullSource()
+        else:
+            source = SimulatedSource(perception, width=args.width, height=args.height)
+        virtual_clock = True
+    else:
+        from .capture import WebcamSource
+        from .perception import WebcamPerception
+
+        try:
+            source = WebcamSource(args.camera, args.width, args.height, args.fps)
+            perception = WebcamPerception(
+                camera=args.camera,
+                width=args.width,
+                height=args.height,
+                model=args.model,
+                phone_confidence=config.phone_confidence,
+                phone_min_area=config.phone_min_area,
+                phone_interval=args.phone_interval,
+            )
+        except RuntimeError as exc:
+            print(f"focus-assistance: {exc}", file=sys.stderr)
+            logger.close()
+            speech.close()
+            return 2
+        virtual_clock = False
+
+    renderer = None
+    poll_keys = None
+    screenshot_state = {"saved": False}
+    if args.headless:
+        if args.screenshot:
+            print("focus-assistance: --screenshot needs the preview window; ignoring.", file=sys.stderr)
+    else:
+        try:
+            renderer, poll_keys, screenshot_state = _build_renderer(args)
+        except ImportError as exc:
+            print(f"focus-assistance: {exc}", file=sys.stderr)
+            logger.close()
+            speech.close()
+            source.release()
+            perception.release()
+            return 2
+
+    print(
+        f"Focus Assistance {__version__} — {'simulated' if args.simulate else f'camera {args.camera}'}"
+        " — press Q in the window to quit.",
+        file=sys.stderr,
+    )
+    try:
+        return Session(
+            source,
+            perception,
+            engine,
+            logger=logger,
+            speech=speech,
+            fps=args.fps,
+            virtual_clock=virtual_clock,
+            renderer=renderer,
+            poll_keys=poll_keys,
+        ).run(max_frames=args.max_frames)
+    finally:
+        logger.close()
+        speech.close()
+        source.release()
+        perception.release()
+        if args.screenshot and not screenshot_state["saved"]:
+            print("focus-assistance: screenshot not captured (session ended too early).", file=sys.stderr)
