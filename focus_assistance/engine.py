@@ -7,6 +7,7 @@ plain clock and no camera, model, or display.
 
 from __future__ import annotations
 
+import statistics
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
@@ -71,7 +72,7 @@ class EngineConfig:
 
     eye_open: float = 0.28
     eye_closed: float = 0.22
-    eye_closed_seconds: float = 1.5
+    eye_closed_seconds: float = 1.2
 
     gaze_turn: float = 0.22
     gaze_clear: float = 0.14
@@ -79,7 +80,7 @@ class EngineConfig:
 
     phone_confidence: float = 0.45
     phone_min_area: float = 0.006  # fraction of the frame a phone box must cover
-    phone_seconds: float = 1.5
+    phone_seconds: float = 1.0
 
     no_face_seconds: float = 3.0
 
@@ -117,6 +118,9 @@ class Observation:
     gaze_offset: float | None = None  # -1..1, nose offset across the face
     phone_confidence: float = 0.0
     phone_area: float = 0.0  # fraction of frame area covered by the phone box
+    phone_box: tuple[float, float, float, float] | None = None
+    face_box: tuple[float, float, float, float] | None = None
+    eye_box: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -150,6 +154,9 @@ class FocusEngine:
         self._alerts: deque[float] = deque()
         self._eyes_closed = False
         self._looking_away = False
+        self._ear_window: deque[tuple[float, float]] = deque()
+        self._gaze_window: deque[tuple[float, float]] = deque()
+        self._open_ears: deque[tuple[float, float]] = deque()
         self.state = FocusState.FOCUS
 
     def reset(self) -> None:
@@ -159,23 +166,41 @@ class FocusEngine:
         self._alerts.clear()
         self._eyes_closed = False
         self._looking_away = False
+        self._ear_window.clear()
+        self._gaze_window.clear()
+        self._open_ears.clear()
         self.state = FocusState.FOCUS
 
     def observe(self, observation: Observation, now: float) -> EngineOutput:
         cfg = self.config
 
-        if observation.ear is not None:
-            if observation.ear >= cfg.eye_open:
-                self._eyes_closed = False
-            elif observation.ear <= cfg.eye_closed:
-                self._eyes_closed = True
+        if not observation.face_present:
+            # Leaving the frame invalidates eye/gaze history; the no-face
+            # signal takes over until the face returns.
+            self._ear_window.clear()
+            self._gaze_window.clear()
+            self._eyes_closed = False
+            self._looking_away = False
+        else:
+            if observation.ear is not None:
+                if observation.ear >= cfg.eye_open:
+                    self._open_ears.append((observation.ear, now))
+                    self._prune(self._open_ears, now, 5.0)
+                baseline = cfg.eye_open
+                if len(self._open_ears) >= 3:
+                    baseline = statistics.median(value for value, _ in self._open_ears)
+                # Personalize the closed threshold: people with naturally
+                # smaller eyes should not need an unusually deep closure.
+                threshold = min(cfg.eye_closed, max(0.10, baseline * 0.80))
+                self._ear_window.append((1.0 if observation.ear < threshold else 0.0, now))
+                self._prune(self._ear_window, now, 0.6)
+                self._eyes_closed = self._ratio(self._ear_window) >= 0.5
 
-        if observation.gaze_offset is not None:
-            magnitude = abs(observation.gaze_offset)
-            if magnitude >= cfg.gaze_turn:
-                self._looking_away = True
-            elif magnitude <= cfg.gaze_clear:
-                self._looking_away = False
+            if observation.gaze_offset is not None:
+                magnitude = abs(observation.gaze_offset)
+                self._gaze_window.append((1.0 if magnitude >= cfg.gaze_turn else 0.0, now))
+                self._prune(self._gaze_window, now, 0.6)
+                self._looking_away = self._ratio(self._gaze_window) >= 0.5
 
         active = {
             Distraction.NO_FACE: not observation.face_present,
@@ -229,6 +254,17 @@ class FocusEngine:
 
     def _required(self, reason: Distraction) -> float:
         return float(getattr(self.config, _REQUIRED_FIELD[reason]))
+
+    @staticmethod
+    def _ratio(window: deque[tuple[float, float]]) -> float:
+        if not window:
+            return 0.0
+        return sum(value for value, _ in window) / len(window)
+
+    @staticmethod
+    def _prune(window: deque[tuple[float, float]], now: float, seconds: float) -> None:
+        while window and now - window[0][1] > seconds:
+            window.popleft()
 
     def _rate_limited(self, now: float) -> bool:
         cutoff = now - 60.0

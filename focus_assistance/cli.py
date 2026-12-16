@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import __version__
 from .app import Session
+from .beep import Beep
 from .config import load_config
 from .engine import FocusEngine
 from .session_logger import SessionLogger
@@ -50,12 +51,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--width", type=int, default=1280, help="capture width")
     parser.add_argument("--height", type=int, default=720, help="capture height")
     parser.add_argument("--model", default="yolov8n.pt", help="YOLO model name or path")
-    parser.add_argument("--phone-interval", type=int, default=2, help="run YOLO every N frames")
+    parser.add_argument(
+        "--phone-interval", type=int, default=1, help="run YOLO every N frames (1 = every frame)"
+    )
     parser.add_argument("--config", type=Path, default=None, help="path to a JSON config")
     parser.add_argument(
         "--log", type=Path, default=Path("session.csv"), help="CSV session log ('-' disables)"
     )
     parser.add_argument("--no-audio", action="store_true", help="disable spoken alerts")
+    parser.add_argument("--no-beep", action="store_true", help="disable the alert beep")
     parser.add_argument("--screenshot", type=Path, default=None, help="save a HUD screenshot")
     parser.add_argument(
         "--screenshot-at",
@@ -70,10 +74,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _build_renderer(args: argparse.Namespace, headless: bool):
+def _build_renderer(args: argparse.Namespace, headless: bool, config=None):
     import cv2
 
     from .overlay import draw_hud
+
+    eye_threshold = config.eye_closed if config is not None else 0.22
+    phone_confidence = config.phone_confidence if config is not None else 0.45
+    phone_min_area = config.phone_min_area if config is not None else 0.006
 
     if not headless:
         cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
@@ -87,6 +95,9 @@ def _build_renderer(args: argparse.Namespace, headless: bool):
             fps=ui["fps"],
             muted=ui["muted"],
             paused=ui["paused"],
+            eye_closed_threshold=eye_threshold,
+            phone_confidence_threshold=phone_confidence,
+            phone_min_area=phone_min_area,
         )
         if not headless:
             cv2.imshow(WINDOW_TITLE, frame)
@@ -165,7 +176,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     screenshot_state = {"saved": False}
     if not args.headless or args.screenshot:
         try:
-            renderer, poll_keys, screenshot_state = _build_renderer(args, args.headless)
+            renderer, poll_keys, screenshot_state = _build_renderer(
+                args, args.headless, engine.config
+            )
         except ImportError as exc:
             print(f"focus-assistance: {exc}", file=sys.stderr)
             logger.close()
@@ -177,6 +190,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     mode = "simulated" if args.simulate else f"camera {args.camera}"
     hint = "headless" if args.headless else "press Q in the window to quit"
     print(f"Focus Assistance {__version__} — {mode} — {hint}.", file=sys.stderr)
+    beep = Beep(enabled=not args.no_beep)
     try:
         return Session(
             source,
@@ -184,6 +198,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             engine,
             logger=logger,
             speech=speech,
+            beep=beep,
             fps=args.fps,
             virtual_clock=virtual_clock,
             renderer=renderer,

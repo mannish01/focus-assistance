@@ -15,6 +15,7 @@ MUTED = (150, 156, 168)
 FOCUS = (90, 210, 120)
 ALERT = (90, 90, 245)
 WARN = (90, 185, 255)
+GREEN = (80, 255, 80)
 
 
 def reason_label(reason: Distraction) -> str:
@@ -90,6 +91,51 @@ def _bar(
         cv2.rectangle(image, (x, y), (x + filled, y + height), color, -1)
 
 
+def _draw_box(
+    image,
+    box: tuple[float, float, float, float] | None,
+    width: int,
+    height: int,
+    *,
+    color=GREEN,
+    thickness: int = 3,
+    label: str | None = None,
+) -> None:
+    """Draw a normalized (x1, y1, x2, y2) box, optionally with a label."""
+
+    if box is None:
+        return
+    x1 = max(0, min(width - 1, round(box[0] * width)))
+    y1 = max(0, min(height - 1, round(box[1] * height)))
+    x2 = max(0, min(width - 1, round(box[2] * width)))
+    y2 = max(0, min(height - 1, round(box[3] * height)))
+    if x2 <= x1 or y2 <= y1:
+        return
+    cv2.rectangle(image, (x1, y1), (x2, y2), color, thickness, cv2.LINE_AA)
+    if not label:
+        return
+    (text_w, text_h), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+    label_y = y1 - text_h - 12 if y1 > text_h + 20 else y2 + 10
+    label_y = max(0, min(height - text_h - 8, label_y))
+    cv2.rectangle(
+        image,
+        (x1, label_y),
+        (x1 + text_w + 14, label_y + text_h + 8),
+        color,
+        -1,
+    )
+    cv2.putText(
+        image,
+        label,
+        (x1 + 7, label_y + text_h + 2),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.5,
+        (20, 20, 20),
+        1,
+        cv2.LINE_AA,
+    )
+
+
 def draw_hud(
     frame,
     observation: Observation,
@@ -98,6 +144,9 @@ def draw_hud(
     fps: float = 0.0,
     muted: bool = False,
     paused: bool = False,
+    eye_closed_threshold: float = 0.22,
+    phone_confidence_threshold: float = 0.45,
+    phone_min_area: float = 0.006,
 ) -> None:
     """Draw the focus HUD in place. Expects a mutable BGR image."""
     height, width = frame.shape[:2]
@@ -187,3 +236,28 @@ def draw_hud(
     hint = "M mute   P pause   Q quit"
     if width > 520:
         _put_right(frame, hint, width - 22, height - 26, scale=0.42, color=MUTED)
+
+    # Detection highlights: green box around the phone, and around the eyes
+    # (with a thin face outline) when they are closed.
+    if (
+        observation.phone_box is not None
+        and observation.phone_confidence >= phone_confidence_threshold
+        and observation.phone_area >= phone_min_area
+    ):
+        _draw_box(
+            frame,
+            observation.phone_box,
+            width,
+            height,
+            label=f"PHONE {observation.phone_confidence:.2f}",
+        )
+    if observation.ear is not None and observation.ear < eye_closed_threshold:
+        _draw_box(frame, observation.face_box, width, height, thickness=1)
+        _draw_box(
+            frame,
+            observation.eye_box,
+            width,
+            height,
+            thickness=3,
+            label="EYES CLOSED",
+        )

@@ -151,6 +151,37 @@ def test_reset_clears_state():
     assert output.alert is None
 
 
+def test_intermittent_eye_closure_does_not_alert():
+    engine = FocusEngine()
+    output = None
+    for index in range(40):
+        ear = 0.12 if index % 4 == 0 else 0.33
+        output = engine.observe(make_obs(ear=ear), index * 0.1)
+    assert output is not None and output.alert is None
+
+
+def test_intermittent_gaze_spikes_do_not_alert():
+    engine = FocusEngine()
+    output = None
+    for index in range(40):
+        gaze = 0.55 if index % 4 == 0 else 0.0
+        output = engine.observe(make_obs(gaze=gaze), index * 0.1)
+    assert output is not None and output.alert is None
+
+
+def test_low_baseline_closed_eyes_alert():
+    engine = FocusEngine()
+    for index in range(30):  # calibrate on a person with a smaller eye aperture
+        engine.observe(make_obs(ear=0.24), index * 0.1)
+    output = None
+    alert = None
+    for index in range(20):
+        output = engine.observe(make_obs(ear=0.18), 3.0 + index * 0.1)
+        if alert is None and output.alert is not None:
+            alert = output.alert
+    assert alert is not None
+
+
 def test_invalid_config_rejected():
     with pytest.raises(ValueError):
         EngineConfig(eye_closed=0.40, eye_open=0.30)

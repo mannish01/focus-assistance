@@ -19,7 +19,13 @@
   <img src="docs/screenshot.png" alt="Focus Assistance HUD showing a phone distraction" width="960">
 </p>
 
-<p align="center"><sub>The HUD while a phone is detected, in the built-in simulated scene.</sub></p>
+<p align="center"><sub>The HUD while a phone is detected — green box around the phone.</sub></p>
+
+<p align="center">
+  <img src="docs/screenshot-eyes.png" alt="Focus Assistance HUD with eyes closed" width="960">
+</p>
+
+<p align="center"><sub>Eyes closed — green eye box and face outline.</sub></p>
 
 > **Try it without a camera**
 > ```bash
@@ -95,8 +101,9 @@ If audio is unavailable, the app falls back to visual alerts and keeps running.
 | --- | --- |
 | Real-time loop | Camera frames processed through a fast preview path, with a 30 FPS default target |
 | Four distraction signals | Eyes closed, looking away, phone present, no face |
-| Visual + audio alerts | HUD banner/bars plus pyttsx3 speech on a background thread |
-| Debounce + hysteresis | Per-signal timers, dual eye thresholds, gaze deadband |
+| Visual + audio alerts | HUD banner/bars plus pyttsx3 speech and a short local beep on a background thread |
+| Green detection boxes | Green box around the phone while it is detected; eye box + face outline when eyes are closed |
+| Debounce + hysteresis | Per-signal timers, 0.6 s evidence windows, dual eye thresholds, gaze deadband |
 | Anti-nagging | Per-reason cooldown and a maximum alerts-per-minute budget |
 | Session log | CSV written every frame with signals, state, and alerts |
 | Camera-free mode | Scripted scene for demos, screenshots, and tests |
@@ -137,9 +144,9 @@ landmarks 234 and 454. It is deliberately cheap and runs every frame.
 
 **Phone.** YOLOv8n runs on a downscaled frame and keeps only the COCO "cell phone" class
 (67). A detection must clear a confidence threshold and cover at least a minimum fraction
-of the frame, which rejects tiny false positives. YOLO runs every second frame by default
-and holds its answer in between, which keeps CPU use sane while still being fast enough
-for the 1.5 s debounce.
+of the frame, which rejects tiny false positives. YOLO runs every frame by default
+and holds its answer in between only if you raise `--phone-interval`, so a phone gets a
+green box immediately and the 1.0 s alert follows quickly.
 
 ### 2. Decision layer
 
@@ -148,10 +155,15 @@ a signal has been continuously active:
 
 | Signal | Rule | Delay |
 | --- | --- | --- |
-| Eyes closed | EAR below 0.22 (with re-open at 0.28) | 1.5 s |
-| Looking away | \|nose offset\| above 0.22 (re-center below 0.14) | 2.0 s |
-| Phone | confidence ≥ 0.45 and box area ≥ 0.6% | 1.5 s |
+| Eyes closed | EAR below a personal threshold (default 0.22, based on your open-eye baseline) for at least half of the last 0.6 s | 1.2 s |
+| Looking away | \|nose offset\| above 0.22 for at least half of the last 0.6 s | 2.0 s |
+| Phone | confidence ≥ 0.45 and box area ≥ 0.6% | 1.0 s |
 | No face | no face track for 3.0 s | 3.0 s |
+
+The 0.6 s windows reject blinks and single-frame landmark noise: a blink or one jumpy gaze
+sample cannot start a timer, while a sustained closure/turn still does. The eye threshold is
+recalibrated from your recent open-eye EAR, so people with naturally smaller eyes are not
+penalised.
 
 If several signals are active, the most actionable one gets the first word: phone, then
 eyes, then gaze, then no face. The HUD warns at half the delay so the display reacts early
@@ -160,7 +172,10 @@ while the spoken alert waits for sustained evidence.
 ### 3. Response
 
 - The HUD shows a status chip, the active reason, three signal bars, and an alert banner.
-- Speech runs on a worker thread, so a talking alert never blocks the camera loop.
+- A phone is outlined in green as soon as YOLO sees it; closed eyes get a green eye box and a
+  thin face outline.
+- Every alert plays a short local beep (generated on the fly, no audio files) and, if TTS is
+  available, a spoken nudge on a worker thread.
 - Every frame is appended to `session.csv` with timestamps, state, reasons, raw signals,
   alert text, and the measured FPS.
 
@@ -177,9 +192,9 @@ python -m focus_assistance --config config.json
 
 ```json
 {
-  "eye_closed_seconds": 1.5,
+  "eye_closed_seconds": 1.2,
   "gaze_seconds": 2.0,
-  "phone_seconds": 1.5,
+  "phone_seconds": 1.0,
   "no_face_seconds": 3.0,
   "alert_cooldown": 10.0,
   "max_alerts_per_minute": 6,
@@ -208,10 +223,11 @@ or `phone_min_area`. If you want fewer nudges overall, raise the delays or the c
 | `--fps N` | `30` | Capture/demo frame-rate target |
 | `--width W` / `--height H` | `1280` / `720` | Capture resolution |
 | `--model NAME` | `yolov8n.pt` | YOLO model name or path |
-| `--phone-interval N` | `2` | Run YOLO every N frames |
+| `--phone-interval N` | `1` | Run YOLO every N frames (1 = every frame) |
 | `--config PATH` | — | JSON config file |
 | `--log PATH` | `session.csv` | CSV log; use `-` to disable |
-| `--no-audio` | off | Visual alerts only |
+| `--no-audio` | off | Speech only; the beep still plays |
+| `--no-beep` | off | Disable the alert beep |
 | `--screenshot PATH` | — | Save a HUD frame (works with `--headless`) |
 | `--screenshot-at SECONDS` | `11` | When to take the screenshot |
 | `--list-cameras` | — | Show cameras that open and read a frame |
@@ -242,6 +258,7 @@ python -m focus_assistance --camera 1 --config config.json
 ```text
 focus-assistance/
 ├── focus_assistance/
+│   ├── beep.py               # generated alert beep + player fallback
 │   ├── engine.py           # pure focus rules: thresholds, timers, priority, limits
 │   ├── perception.py       # MediaPipe landmarks + YOLOv8 phone detection
 │   ├── capture.py          # webcam source and camera discovery
@@ -255,7 +272,9 @@ focus-assistance/
 ├── tests/
 ├── docs/
 │   ├── logo.svg
-│   └── screenshot.png
+│   ├── screenshot.png
+│   ├── screenshot-phone.png
+│   └── screenshot-eyes.png
 ├── config.example.json
 └── pyproject.toml
 ```
@@ -271,10 +290,11 @@ plain CI job with just `pytest`.
 python -m pytest -q
 ```
 
-The suite covers the engine's debounce/hysteresis behavior, priority when several signals
-are active, cooldown and rate limiting, reset, config validation, the scripted scenario,
-a headless 1000-frame session that must log real alerts, landmark math, and the CLI end to
-end. The HUD smoke test skips automatically when OpenCV isn't installed.
+The suite covers the engine's debounce/hysteresis behavior, blink/spike rejection,
+priority when several signals are active, cooldown and rate limiting, reset, config
+validation, the scripted scenario, a headless 1000-frame session that must log real
+alerts, landmark math, the beep player/rate limit, and the CLI end to end. The HUD smoke
+test skips automatically when OpenCV isn't installed. There are 30 tests.
 
 GitHub Actions runs the tests on Python 3.10 and 3.12 on every push and pull request.
 
@@ -301,13 +321,15 @@ Try a smaller `--width/--height`, or another camera index. If the camera only wo
 a different display/session, run from a desktop session rather than a remote shell.
 
 **No sound**  
-Install `espeak-ng` on Linux. The app prints a warning and continues with visual alerts if
-audio is unavailable. Use `--no-audio` to silence it deliberately.
+Install `espeak-ng` for spoken alerts. The beep uses the first available of `paplay`,
+`aplay`, or `ffplay`; if none exist, install `pulseaudio-utils`, `alsa-utils`, or `ffmpeg`.
+Use `--no-beep` to silence the beep while keeping speech, or `--no-audio` to keep the beep
+but silence speech.
 
 **Slow FPS**  
-Use the default `yolov8n.pt`, raise `--phone-interval`, or lower `--width/--height`. The
-HUD shows measured FPS. A laptop on battery may throttle the camera; plug in power if FPS
-collapses.
+The default runs YOLO every frame for the fastest phone response. If FPS is too low, raise
+`--phone-interval` to `2` or `3`, or lower `--width/--height`. The HUD shows measured FPS.
+A laptop on battery may throttle the camera; plug in power if FPS collapses.
 
 **Too many false phone alerts**  
 Check `phone_confidence` and `phone_min_area` in the config. A phone seen at an angle or
@@ -322,7 +344,7 @@ The first run needs network access to fetch `yolov8n.pt`. Put a model file at th
 
 ## Roadmap
 
-- Per-user calibration for eye and gaze thresholds (lighting and face shape vary).
+- Fine calibration for gaze and lighting (the EAR baseline is automatic).
 - Better gaze estimation from 3D head pose instead of a nose-offset heuristic.
 - Distinguish a phone in hand from a phone on the desk.
 - Focus reports over time: sessions, distraction minutes, dominant reasons.

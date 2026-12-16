@@ -52,8 +52,9 @@ class WebcamPerception:
     """Turns a BGR frame into an :class:`Observation`.
 
     Face landmarks run every frame. YOLO runs every ``phone_interval`` frames
-    and holds its last answer in between, which keeps CPU use reasonable while
-    phone presence is detected well before the 1.5s debounce expires.
+    (default: every frame) and holds its last answer in between, which keeps
+    CPU use reasonable while phone presence is detected well before the
+    1.0s debounce expires.
     """
 
     def __init__(
@@ -64,7 +65,7 @@ class WebcamPerception:
         model: str = "yolov8n.pt",
         phone_confidence: float = 0.45,
         phone_min_area: float = 0.006,
-        phone_interval: int = 2,
+        phone_interval: int = 1,
     ) -> None:
         try:
             import cv2
@@ -84,6 +85,8 @@ class WebcamPerception:
         self._model = YOLO(model)
         self._phone_confidence = 0.0
         self._phone_area = 0.0
+        self._phone_box: tuple[float, float, float, float] | None = None
+        self._phone_confidence_threshold = phone_confidence
         self._phone_interval = max(1, phone_interval)
         self._phone_tick = 0
         self._min_area = phone_min_area
@@ -99,17 +102,35 @@ class WebcamPerception:
             )
         return frame
 
-    def _detect_phone(self, frame) -> tuple[float, float]:
+    def _boxes(
+        self, landmarks
+    ) -> tuple[tuple[float, float, float, float], tuple[float, float, float, float]]:
+        """Return normalized (x1, y1, x2, y2) boxes for the face and eyes."""
+
+        def points(indices: tuple[int, ...]) -> list[tuple[float, float]]:
+            return [(landmarks[i].x, landmarks[i].y) for i in indices]
+
+        def box(sample: list[tuple[float, float]]):
+            xs = [p[0] for p in sample]
+            ys = [p[1] for p in sample]
+            return min(xs), min(ys), max(xs), max(ys)
+
+        face_box = box(points((10, 152, 234, 454)))
+        eye_box = box(points(LEFT_EYE + RIGHT_EYE))
+        return face_box, eye_box
+
+    def _detect_phone(self, frame) -> tuple[float, float, tuple[float, float, float, float] | None]:
         results = self._model.predict(
             frame,
             classes=[PHONE_CLASS],
-            conf=self._phone_confidence,
+            conf=self._phone_confidence_threshold,
             verbose=False,
             imgsz=640,
             device="cpu",
         )
         best_confidence = 0.0
         best_area = 0.0
+        best_box: tuple[float, float, float, float] | None = None
         height, width = frame.shape[:2]
         for result in results:
             if result.boxes is None:
@@ -121,7 +142,8 @@ class WebcamPerception:
                 if confidence > best_confidence:
                     best_confidence = confidence
                     best_area = area
-        return best_confidence, best_area
+                    best_box = (x1 / width, y1 / height, x2 / width, y2 / height)
+        return best_confidence, best_area, best_box
 
     def observe(self, frame, now: float = 0.0) -> Observation:
         if frame is None:
@@ -134,30 +156,39 @@ class WebcamPerception:
             face_landmarks = result.multi_face_landmarks[0].landmark
 
         if self._phone_tick % self._phone_interval == 0:
-            confidence, area = self._detect_phone(image)
+            confidence, area, box = self._detect_phone(image)
             if area >= self._min_area:
                 self._phone_confidence = confidence
                 self._phone_area = area
+                self._phone_box = box
             else:
                 self._phone_confidence = 0.0
                 self._phone_area = 0.0
+                self._phone_box = None
         self._phone_tick += 1
+
+        phone_box = self._phone_box if self._phone_area > 0 else None
 
         if face_landmarks is None:
             return Observation(
                 face_present=False,
                 phone_confidence=self._phone_confidence,
                 phone_area=self._phone_area,
+                phone_box=phone_box,
             )
 
         left_ear = _eye_aspect_ratio(face_landmarks, LEFT_EYE)
         right_ear = _eye_aspect_ratio(face_landmarks, RIGHT_EYE)
+        face_box, eye_box = self._boxes(face_landmarks)
         return Observation(
             face_present=True,
             ear=min(left_ear, right_ear),
             gaze_offset=_gaze_offset(face_landmarks, image.shape[1], image.shape[0]),
             phone_confidence=self._phone_confidence,
             phone_area=self._phone_area,
+            phone_box=phone_box,
+            face_box=face_box,
+            eye_box=eye_box,
         )
 
     def observe_none(self, now: float = 0.0) -> Observation:

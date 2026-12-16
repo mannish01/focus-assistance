@@ -69,12 +69,20 @@ class SimulatedPerception:
                 index = i
                 break
         phase = self._scenario[index]
+        phone_box = (
+            (0.71, 0.59, 0.80, 0.82)
+            if phase.phone_confidence >= 0.45 and phase.phone_area >= 0.006
+            else None
+        )
         return Observation(
             face_present=phase.face_present,
             ear=phase.ear,
             gaze_offset=phase.gaze_offset,
             phone_confidence=phase.phone_confidence,
             phone_area=phase.phone_area,
+            phone_box=phone_box,
+            face_box=(0.34, 0.22, 0.66, 0.62),
+            eye_box=(0.40, 0.41, 0.60, 0.48),
         )
 
     def observe(self, frame=None, now: float = 0.0) -> Observation:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
+from .beep import Beep
 from .engine import FocusEngine
 from .session_logger import SessionLogger
 from .speech import Speech
@@ -30,6 +31,7 @@ class Session:
         *,
         logger: SessionLogger | None = None,
         speech: Speech | None = None,
+        beep: Beep | None = None,
         fps: float = 30.0,
         virtual_clock: bool = False,
         renderer: Renderer | None = None,
@@ -41,6 +43,7 @@ class Session:
         self._engine = engine
         self._logger = logger
         self._speech = speech
+        self._beep = beep
         self._fps = fps
         self._virtual_clock = virtual_clock
         self._renderer = renderer
@@ -104,8 +107,11 @@ class Session:
                     fps=self._fps,
                 )
 
-            if output.alert is not None and not self._muted and self._speech is not None:
-                self._speech.say(output.alert.message)
+            if output.alert is not None and not self._muted:
+                if self._beep is not None:
+                    self._beep.play()
+                if self._speech is not None:
+                    self._speech.say(output.alert.message)
 
             if self._renderer is not None and frame is not None:
                 self._renderer(
