@@ -299,7 +299,7 @@ The suite covers the engine's debounce/hysteresis behavior, blink/spike rejectio
 priority when several signals are active, cooldown and rate limiting, reset, config
 validation, the scripted scenario, a headless 1000-frame session that must log real
 alerts, landmark math, the beep player/rate limit, and the CLI end to end. The HUD smoke
-test skips automatically when OpenCV isn't installed. There are 34 tests.
+test skips automatically when OpenCV isn't installed. There are 35 tests.
 
 GitHub Actions runs the tests on Python 3.10 and 3.12 on every push and pull request.
 
