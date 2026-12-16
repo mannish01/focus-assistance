@@ -10,13 +10,13 @@ def test_scripted_phases():
     perception = SimulatedPerception()
     assert perception.observe(None, 1.0).ear == pytest.approx(0.34)
     assert perception.observe(None, 7.0).gaze_offset == pytest.approx(0.55)
-    assert perception.observe(None, 10.0).phone_confidence == pytest.approx(0.86)
-    assert perception.observe(None, 14.0).ear == pytest.approx(0.12)
+    assert perception.observe(None, 15.0).phone_confidence == pytest.approx(0.86)
+    assert perception.observe(None, 25.0).ear == pytest.approx(0.12)
 
 
 def test_default_scenario_is_a_closed_loop():
     total = sum(phase.seconds for phase in default_scenario())
-    assert total == pytest.approx(22.0)
+    assert total == pytest.approx(34.0)
     assert all(phase.seconds > 0 for phase in default_scenario())
 
 
@@ -38,6 +38,6 @@ def test_headless_session_logs_alerts(tmp_path):
     lines = log_path.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1001  # header + 1000 frames
     body = "\n".join(lines[1:])
-    assert "Please put your phone away." in body
-    assert "Please wake up and focus." in body
-    assert "Please return to your studies." in body
+    assert "Phone detected for 5 seconds. Put it away." in body
+    assert "Eyes closed for 10 seconds. Wake up and focus." in body
+    assert "Looking away for 5 seconds. Return to your task." in body

@@ -145,6 +145,24 @@ class WebcamPerception:
                     best_box = (x1 / width, y1 / height, x2 / width, y2 / height)
         return best_confidence, best_area, best_box
 
+    def _eye_contrast(self, image, box: tuple[float, float, float, float]) -> float:
+        """Standard deviation of the eye crop; open eyes have more texture."""
+
+        height, width = image.shape[:2]
+        x1 = max(0, min(width - 1, round(box[0] * width)))
+        y1 = max(0, min(height - 1, round(box[1] * height)))
+        x2 = max(0, min(width - 1, round(box[2] * width)))
+        y2 = max(0, min(height - 1, round(box[3] * height)))
+        pad_x = max(4, int((x2 - x1) * 0.35))
+        pad_y = max(4, int((y2 - y1) * 0.35))
+        x1, y1 = max(0, x1 - pad_x), max(0, y1 - pad_y)
+        x2, y2 = min(width, x2 + pad_x), min(height, y2 + pad_y)
+        crop = image[y1:y2, x1:x2]
+        if crop.size == 0:
+            return 0.0
+        gray = self._cv2.cvtColor(crop, self._cv2.COLOR_BGR2GRAY)
+        return float(gray.std())
+
     def observe(self, frame, now: float = 0.0) -> Observation:
         if frame is None:
             return Observation(face_present=False)
@@ -180,6 +198,7 @@ class WebcamPerception:
         left_ear = _eye_aspect_ratio(face_landmarks, LEFT_EYE)
         right_ear = _eye_aspect_ratio(face_landmarks, RIGHT_EYE)
         face_box, eye_box = self._boxes(face_landmarks)
+        eye_contrast = self._eye_contrast(image, eye_box)
         return Observation(
             face_present=True,
             ear=min(left_ear, right_ear),
@@ -189,6 +208,7 @@ class WebcamPerception:
             phone_box=phone_box,
             face_box=face_box,
             eye_box=eye_box,
+            eye_contrast=eye_contrast,
         )
 
     def observe_none(self, now: float = 0.0) -> Observation:

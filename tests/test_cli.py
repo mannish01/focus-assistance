@@ -17,7 +17,7 @@ def test_simulated_headless_writes_log(tmp_path):
             "--simulate",
             "--headless",
             "--max-frames",
-            "400",
+            "900",
             "--log",
             str(log_path),
             "--no-audio",
@@ -25,8 +25,8 @@ def test_simulated_headless_writes_log(tmp_path):
     )
     assert code == 0
     lines = log_path.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 401  # header + 400 frames
-    assert "Please put your phone away." in log_path.read_text(encoding="utf-8")
+    assert len(lines) == 901  # header + 900 frames
+    assert "Phone detected for 5 seconds. Put it away." in log_path.read_text(encoding="utf-8")
 
 
 def test_bad_config_returns_two(tmp_path):

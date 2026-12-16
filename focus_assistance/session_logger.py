@@ -21,6 +21,7 @@ class SessionLogger:
         "gaze_offset",
         "phone_confidence",
         "phone_area",
+        "eye_contrast",
         "alert",
         "suppressed",
         "muted",
@@ -64,6 +65,9 @@ class SessionLogger:
                 ),
                 "phone_confidence": f"{observation.phone_confidence:.4f}",
                 "phone_area": f"{observation.phone_area:.6f}",
+                "eye_contrast": (
+                    "" if observation.eye_contrast is None else f"{observation.eye_contrast:.2f}"
+                ),
                 "alert": alert,
                 "suppressed": suppressed,
                 "muted": muted,

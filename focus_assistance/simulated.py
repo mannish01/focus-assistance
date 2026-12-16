@@ -32,13 +32,13 @@ class Phase:
 
 
 def default_scenario() -> tuple[Phase, ...]:
-    """A 22-second loop: focus, look away, phone, drowsy, focus."""
+    """A 34-second loop: focus, look away, phone, drowsy, focus."""
     return (
         Phase(6.0, ear=0.34),
-        Phase(3.0, ear=0.33, gaze_offset=0.55),
-        Phase(4.0, ear=0.33, phone_confidence=0.86, phone_area=0.030),
-        Phase(3.0, ear=0.12),
-        Phase(6.0, ear=0.35),
+        Phase(6.0, ear=0.33, gaze_offset=0.55),
+        Phase(7.0, ear=0.33, phone_confidence=0.86, phone_area=0.030),
+        Phase(12.0, ear=0.12),
+        Phase(3.0, ear=0.35),
     )
 
 
@@ -83,6 +83,7 @@ class SimulatedPerception:
             phone_box=phone_box,
             face_box=(0.34, 0.22, 0.66, 0.62),
             eye_box=(0.40, 0.41, 0.60, 0.48),
+            eye_contrast=18.0 if phase.ear < 0.22 else 40.0,
         )
 
     def observe(self, frame=None, now: float = 0.0) -> Observation:

@@ -31,7 +31,7 @@
 > ```bash
 > python -m focus_assistance --simulate
 > ```
-> You get a 22-second loop — focus → look away → phone → drowsy → focus — with the full
+> You get a 34-second loop — focus → look away → phone → drowsy → focus — with the full
 > HUD, spoken alerts, and CSV log. `--headless` runs it with no window.
 
 ---
@@ -41,9 +41,9 @@
 Focus Assistance is a real-time desk monitor. It watches the camera, decides whether you
 look focused, and responds with a visual banner and a spoken nudge when you don't.
 
-- **Eyes closed** — detects sustained eye closure (drowsiness or a long blink) and says *"Please wake up and focus."*
-- **Looking away** — detects a sustained sideways head/gaze shift and says *"Please return to your studies."*
-- **Phone detected** — finds a phone with a lightweight object detector and says *"Please put your phone away."*
+- **Eyes closed** — detects sustained eye closure (drowsiness or a long blink) using EAR plus an eye-crop contrast fallback, and says *"Eyes closed for 10 seconds. Wake up and focus."*
+- **Looking away** — detects a sustained sideways head/gaze shift and says *"Looking away for 5 seconds. Return to your task."*
+- **Phone detected** — finds a phone with a lightweight object detector and says *"Phone detected for 5 seconds. Put it away."*
 - **No face** — notices when you step out of frame and says *"Step back into the camera."*
 
 Alerts are **debounced**: a blink, a passing hand, or a momentary detection has to persist
@@ -146,7 +146,7 @@ landmarks 234 and 454. It is deliberately cheap and runs every frame.
 (67). A detection must clear a confidence threshold and cover at least a minimum fraction
 of the frame, which rejects tiny false positives. YOLO runs every frame by default
 and holds its answer in between only if you raise `--phone-interval`, so a phone gets a
-green box immediately and the 1.0 s alert follows quickly.
+green box immediately and the 5 s alert follows quickly.
 
 ### 2. Decision layer
 
@@ -155,15 +155,17 @@ a signal has been continuously active:
 
 | Signal | Rule | Delay |
 | --- | --- | --- |
-| Eyes closed | EAR below a personal threshold (default 0.22, based on your open-eye baseline) for at least half of the last 0.6 s | 1.2 s |
-| Looking away | \|nose offset\| above 0.22 for at least half of the last 0.6 s | 2.0 s |
-| Phone | confidence ≥ 0.45 and box area ≥ 0.6% | 1.0 s |
+| Eyes closed | EAR below a personal threshold (default 0.22, based on your open-eye baseline) for at least half of the last 0.6 s, or the eye crop losing a quarter of its contrast | 10.0 s |
+| Looking away | \|nose offset\| above 0.22 for at least half of the last 0.6 s | 5.0 s |
+| Phone | confidence ≥ 0.45 and box area ≥ 0.6% | 5.0 s |
 | No face | no face track for 3.0 s | 3.0 s |
 
 The 0.6 s windows reject blinks and single-frame landmark noise: a blink or one jumpy gaze
 sample cannot start a timer, while a sustained closure/turn still does. The eye threshold is
 recalibrated from your recent open-eye EAR, so people with naturally smaller eyes are not
-penalised.
+penalised. Some feeds have eyelid landmarks that barely move; for those, a second independent
+signal watches the eye crop itself — the standard deviation of the eye pixels against the
+recent open-eye contrast — so a closed lid still alarms after the same 10 s.
 
 If several signals are active, the most actionable one gets the first word: phone, then
 eyes, then gaze, then no face. The HUD warns at half the delay so the display reacts early
@@ -173,7 +175,7 @@ while the spoken alert waits for sustained evidence.
 
 - The HUD shows a status chip, the active reason, three signal bars, and an alert banner.
 - A phone is outlined in green as soon as YOLO sees it; closed eyes get a green eye box and a
-  thin face outline.
+  thin face outline (the debug view shows the EAR limit and the eye-crop contrast).
 - Every alert plays a short local beep (generated on the fly, no audio files) and, if TTS is
   available, a spoken nudge on a worker thread.
 - Every frame is appended to `session.csv` with timestamps, state, reasons, raw signals,
@@ -244,8 +246,11 @@ python -m focus_assistance --simulate --max-frames 200
 # Headless demo for a CI-ish smoke test
 python -m focus_assistance --simulate --headless --max-frames 300 --log -
 
-# Capture a HUD image from the demo
-python -m focus_assistance --simulate --headless --screenshot docs/screenshot.png --screenshot-at 11 --max-frames 400
+# Capture a HUD image (phone phase)
+python -m focus_assistance --simulate --headless --screenshot docs/screenshot-phone.png --screenshot-at 17.5 --max-frames 700
+
+# Capture the drowsy / eye-close screen
+python -m focus_assistance --simulate --headless --screenshot docs/screenshot-eyes.png --screenshot-at 29.5 --max-frames 1000
 
 # Use camera 1 and a longer patience before the no-face nudge
 python -m focus_assistance --camera 1 --config config.json
@@ -294,7 +299,7 @@ The suite covers the engine's debounce/hysteresis behavior, blink/spike rejectio
 priority when several signals are active, cooldown and rate limiting, reset, config
 validation, the scripted scenario, a headless 1000-frame session that must log real
 alerts, landmark math, the beep player/rate limit, and the CLI end to end. The HUD smoke
-test skips automatically when OpenCV isn't installed. There are 30 tests.
+test skips automatically when OpenCV isn't installed. There are 32 tests.
 
 GitHub Actions runs the tests on Python 3.10 and 3.12 on every push and pull request.
 

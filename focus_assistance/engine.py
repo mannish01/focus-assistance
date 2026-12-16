@@ -38,9 +38,9 @@ class Distraction(str, Enum):
 
 MESSAGES = {
     Distraction.NO_FACE: "Step back into the camera.",
-    Distraction.EYES_CLOSED: "Please wake up and focus.",
-    Distraction.LOOKING_AWAY: "Please return to your studies.",
-    Distraction.PHONE: "Please put your phone away.",
+    Distraction.EYES_CLOSED: "Eyes closed for 10 seconds. Wake up and focus.",
+    Distraction.LOOKING_AWAY: "Looking away for 5 seconds. Return to your task.",
+    Distraction.PHONE: "Phone detected for 5 seconds. Put it away.",
 }
 
 # More actionable issues get the first word when several are true at once.
@@ -72,15 +72,15 @@ class EngineConfig:
 
     eye_open: float = 0.28
     eye_closed: float = 0.22
-    eye_closed_seconds: float = 1.2
+    eye_closed_seconds: float = 10.0
 
     gaze_turn: float = 0.22
     gaze_clear: float = 0.14
-    gaze_seconds: float = 2.0
+    gaze_seconds: float = 5.0
 
     phone_confidence: float = 0.45
     phone_min_area: float = 0.006  # fraction of the frame a phone box must cover
-    phone_seconds: float = 1.0
+    phone_seconds: float = 5.0
 
     no_face_seconds: float = 3.0
 
@@ -121,6 +121,7 @@ class Observation:
     phone_box: tuple[float, float, float, float] | None = None
     face_box: tuple[float, float, float, float] | None = None
     eye_box: tuple[float, float, float, float] | None = None
+    eye_contrast: float | None = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +158,9 @@ class FocusEngine:
         self._ear_window: deque[tuple[float, float]] = deque()
         self._gaze_window: deque[tuple[float, float]] = deque()
         self._open_ears: deque[tuple[float, float]] = deque()
+        self._open_contrast: deque[tuple[float, float]] = deque()
+        self._contrast_window: deque[tuple[float, float]] = deque()
+        self._contrast_closed = False
         self.state = FocusState.FOCUS
 
     def reset(self) -> None:
@@ -169,6 +173,9 @@ class FocusEngine:
         self._ear_window.clear()
         self._gaze_window.clear()
         self._open_ears.clear()
+        self._open_contrast.clear()
+        self._contrast_window.clear()
+        self._contrast_closed = False
         self.state = FocusState.FOCUS
 
     def observe(self, observation: Observation, now: float) -> EngineOutput:
@@ -179,9 +186,14 @@ class FocusEngine:
             # signal takes over until the face returns.
             self._ear_window.clear()
             self._gaze_window.clear()
+            self._open_ears.clear()
+            self._open_contrast.clear()
+            self._contrast_window.clear()
             self._eyes_closed = False
             self._looking_away = False
+            self._contrast_closed = False
         else:
+            ear_closed = self._eyes_closed
             if observation.ear is not None:
                 if observation.ear >= cfg.eye_open:
                     self._open_ears.append((observation.ear, now))
@@ -194,7 +206,28 @@ class FocusEngine:
                 threshold = min(cfg.eye_closed, max(0.10, baseline * 0.80))
                 self._ear_window.append((1.0 if observation.ear < threshold else 0.0, now))
                 self._prune(self._ear_window, now, 0.6)
-                self._eyes_closed = self._ratio(self._ear_window) >= 0.5
+                ear_closed = self._ratio(self._ear_window) >= 0.5
+
+            # Fallback for feeds where the eyelid landmarks do not move: a
+            # closed eye has less texture/contrast in the eye crop than an
+            # open one. Calibrated against the user's own open-eye contrast.
+            contrast_closed = self._contrast_closed
+            if observation.eye_contrast is not None:
+                if observation.ear is None or observation.ear >= cfg.eye_closed:
+                    self._open_contrast.append((observation.eye_contrast, now))
+                    self._prune(self._open_contrast, now, 5.0)
+                baseline = None
+                if len(self._open_contrast) >= 3:
+                    baseline = statistics.median(value for value, _ in self._open_contrast)
+                if baseline is not None:
+                    self._contrast_window.append(
+                        (1.0 if observation.eye_contrast < baseline * 0.75 else 0.0, now)
+                    )
+                    self._prune(self._contrast_window, now, 0.6)
+                    contrast_closed = self._ratio(self._contrast_window) >= 0.5
+
+            self._eyes_closed = ear_closed or contrast_closed
+            self._contrast_closed = contrast_closed
 
             if observation.gaze_offset is not None:
                 magnitude = abs(observation.gaze_offset)

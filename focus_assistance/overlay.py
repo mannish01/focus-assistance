@@ -172,7 +172,15 @@ def draw_debug_eyes(
         label = f"EAR {observation.ear:.2f} / limit {eye_closed_threshold:.2f}"
     else:
         label = f"EAR -- / limit {eye_closed_threshold:.2f}"
-    _put_right(frame, label, px + panel_w - 8, py + panel_h - 10, scale=0.42, color=TEXT)
+    _put_right(frame, label, px + panel_w - 8, py + panel_h - 24, scale=0.42, color=TEXT)
+    if observation.eye_contrast is not None:
+        _put(
+            frame,
+            f"contrast {observation.eye_contrast:.0f}",
+            (px + 8, py + panel_h - 10),
+            scale=0.42,
+            color=MUTED,
+        )
     _draw_box(frame, observation.eye_box, width, height, thickness=2, label="EYES")
 
 
