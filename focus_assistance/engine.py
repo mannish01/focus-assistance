@@ -10,16 +10,15 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
-from typing import Deque, Optional
 
 __all__ = [
+    "MESSAGES",
     "Alert",
     "Distraction",
     "EngineConfig",
     "EngineOutput",
     "FocusEngine",
     "FocusState",
-    "MESSAGES",
     "Observation",
 ]
 
@@ -114,8 +113,8 @@ class Observation:
     """Everything the perception layer knows about the current frame."""
 
     face_present: bool
-    ear: Optional[float] = None
-    gaze_offset: Optional[float] = None  # -1..1, nose offset across the face
+    ear: float | None = None
+    gaze_offset: float | None = None  # -1..1, nose offset across the face
     phone_confidence: float = 0.0
     phone_area: float = 0.0  # fraction of frame area covered by the phone box
 
@@ -131,7 +130,7 @@ class Alert:
 class EngineOutput:
     state: FocusState
     reasons: tuple[Distraction, ...]
-    alert: Optional[Alert] = None
+    alert: Alert | None = None
     suppressed: bool = False
 
 
@@ -144,11 +143,11 @@ class FocusEngine:
     before it can nag again, and the whole session is rate-limited.
     """
 
-    def __init__(self, config: Optional[EngineConfig] = None) -> None:
+    def __init__(self, config: EngineConfig | None = None) -> None:
         self.config = config or EngineConfig()
         self._armed: dict[Distraction, float] = {}
         self._last_alert: dict[Distraction, float] = {}
-        self._alerts: Deque[float] = deque()
+        self._alerts: deque[float] = deque()
         self._eyes_closed = False
         self._looking_away = False
         self.state = FocusState.FOCUS
@@ -210,7 +209,7 @@ class FocusEngine:
             else FocusState.FOCUS
         )
 
-        alert: Optional[Alert] = None
+        alert: Alert | None = None
         suppressed = False
         for reason in _PRIORITY:
             if durations[reason] < self._required(reason):

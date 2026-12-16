@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
-from .engine import FocusEngine, Observation
+from .engine import FocusEngine
 from .session_logger import SessionLogger
 from .speech import Speech
 
 __all__ = ["Session"]
 
-KeyPoll = Optional[Callable[[], Optional[str]]]
+KeyPoll = Callable[[], str | None]
 Renderer = Callable[..., None]
 
 
@@ -28,13 +28,13 @@ class Session:
         perception,
         engine: FocusEngine,
         *,
-        logger: Optional[SessionLogger] = None,
-        speech: Optional[Speech] = None,
+        logger: SessionLogger | None = None,
+        speech: Speech | None = None,
         fps: float = 30.0,
         virtual_clock: bool = False,
-        renderer: Optional[Renderer] = None,
+        renderer: Renderer | None = None,
         poll_keys: KeyPoll = None,
-        on_key: Optional[Callable[[str], None]] = None,
+        on_key: Callable[[str], None] | None = None,
     ) -> None:
         self._source = source
         self._perception = perception
@@ -47,7 +47,7 @@ class Session:
         self._poll_keys = poll_keys
         self._on_key = on_key
         self._virtual_now = 0.0
-        self._last_frame_time: Optional[float] = None
+        self._last_frame_time: float | None = None
         self._missing_frames = 0
         self._running = True
         self._paused = False
@@ -65,7 +65,8 @@ class Session:
                 time.sleep(0.03)
                 continue
 
-            now = self._virtual_now if self._virtual_clock else time.monotonic()
+            loop_start = time.monotonic()
+            now = self._virtual_now if self._virtual_clock else loop_start
             if not self._virtual_clock:
                 if self._last_frame_time is not None:
                     delta = now - self._last_frame_time
@@ -131,7 +132,7 @@ class Session:
 
         return 0
 
-    def _handle_key(self, key: Optional[str]) -> None:
+    def _handle_key(self, key: str | None) -> None:
         if not key:
             return
         if isinstance(key, str) and key in {"q", "Q", "\x1b"}:

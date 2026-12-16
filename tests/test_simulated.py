@@ -2,8 +2,8 @@ import pytest
 
 from focus_assistance.app import Session
 from focus_assistance.engine import FocusEngine
-from focus_assistance.simulated import NullSource, SimulatedPerception, default_scenario
 from focus_assistance.session_logger import SessionLogger
+from focus_assistance.simulated import NullSource, SimulatedPerception, default_scenario
 
 
 def test_scripted_phases():

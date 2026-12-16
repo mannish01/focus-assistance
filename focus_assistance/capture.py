@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 __all__ = ["WebcamSource", "list_cameras"]
 
@@ -33,15 +33,12 @@ class WebcamSource:
         self._cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         self._cap.set(cv2.CAP_PROP_FPS, fps)
-        try:
-            self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        except Exception:
-            pass
+        self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
     def sync(self, now: float) -> None:
         return None
 
-    def read(self) -> Optional[Any]:
+    def read(self) -> Any | None:
         ok, frame = self._cap.read()
         return frame if ok else None
 

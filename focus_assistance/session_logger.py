@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
-from typing import Optional
 
 from .engine import Distraction, FocusState, Observation
 
@@ -30,7 +29,7 @@ class SessionLogger:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self._file = None
-        self._writer: Optional[csv.DictWriter] = None
+        self._writer: csv.DictWriter | None = None
         if path is None or str(path) == "-":
             return
         target = Path(path).expanduser()

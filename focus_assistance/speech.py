@@ -5,7 +5,7 @@ from __future__ import annotations
 import queue
 import sys
 import threading
-from typing import Optional
+from contextlib import suppress
 
 __all__ = ["Speech"]
 
@@ -19,8 +19,8 @@ class Speech:
 
     def __init__(self, enabled: bool = True) -> None:
         self._enabled = enabled
-        self._queue: "queue.Queue[Optional[str]]" = queue.Queue()
-        self._thread: Optional[threading.Thread] = None
+        self._queue: queue.Queue[str | None] = queue.Queue()
+        self._thread: threading.Thread | None = None
         if enabled:
             self._thread = threading.Thread(
                 target=self._worker, name="focus-tts", daemon=True
@@ -38,7 +38,7 @@ class Speech:
     def _worker(self) -> None:
         try:
             import pyttsx3
-        except Exception:
+        except Exception:  # noqa: BLE001
             print("Focus Assistance: pyttsx3 not available; audio disabled.", file=sys.stderr)
             self._enabled = False
             return
@@ -51,13 +51,11 @@ class Speech:
             try:
                 if engine is None:
                     engine = pyttsx3.init()
-                    try:
+                    with suppress(Exception):
                         engine.setProperty("rate", 175)
-                    except Exception:
-                        pass
                 engine.say(message)
                 engine.runAndWait()
-            except Exception:
+            except Exception:  # noqa: BLE001
                 print("Focus Assistance: audio unavailable; visual alerts only.", file=sys.stderr)
                 self._enabled = False
                 return

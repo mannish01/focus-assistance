@@ -30,7 +30,7 @@ def run(engine: FocusEngine, observation: Observation, seconds: float, step: flo
     """Feed an observation for ``seconds``; return the first alert if any."""
     last = None
     first_alert = None
-    frames = max(1, int(round(seconds / step)))
+    frames = max(1, round(seconds / step))
     for index in range(frames):
         last = engine.observe(observation, index * step)
         if first_alert is None and last.alert is not None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import cv2
 
-from .engine import Distraction, MESSAGES, EngineOutput, Observation, FocusState
+from .engine import MESSAGES, Distraction, EngineOutput, FocusState, Observation
 
 __all__ = ["draw_hud", "reason_label"]
 
@@ -85,7 +85,7 @@ def _bar(
 ) -> None:
     fraction = max(0.0, min(1.0, fraction))
     cv2.rectangle(image, (x, y), (x + width, y + height), (44, 47, 55), -1)
-    filled = int(round(width * fraction))
+    filled = round(width * fraction)
     if filled > 0:
         cv2.rectangle(image, (x, y), (x + filled, y + height), color, -1)
 

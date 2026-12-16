@@ -27,7 +27,7 @@ def load_config(path: str | Path | None = None) -> EngineConfig:
         payload = json.loads(config_path.read_text(encoding="utf-8"))
 
     if not isinstance(payload, dict):
-        raise ValueError("config must be a JSON object")
+        raise TypeError("config must be a JSON object")
     known = set(EngineConfig.__dataclass_fields__)
     unknown = sorted(set(payload) - known)
     if unknown:

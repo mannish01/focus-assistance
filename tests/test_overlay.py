@@ -5,13 +5,13 @@ import pytest
 
 cv2 = pytest.importorskip("cv2")
 
-from focus_assistance.engine import (  # noqa: E402
+from focus_assistance.engine import (
     Distraction,
     EngineOutput,
     FocusState,
     Observation,
 )
-from focus_assistance.overlay import draw_hud  # noqa: E402
+from focus_assistance.overlay import draw_hud
 
 
 def test_draw_hud_distracted_and_focused():

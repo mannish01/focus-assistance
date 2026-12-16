@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Optional
+from contextlib import suppress
 
 from .engine import Observation
 
@@ -168,7 +168,5 @@ class WebcamPerception:
         return Observation(face_present=False)
 
     def release(self) -> None:
-        try:
+        with suppress(Exception):
             self._mesh.close()
-        except Exception:
-            pass

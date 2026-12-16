@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 from . import __version__
 from .app import Session
@@ -88,7 +88,7 @@ def _build_renderer(args: argparse.Namespace, headless: bool):
             cv2.imwrite(str(args.screenshot), frame)
             state["saved"] = True
 
-    def poll_keys() -> Optional[str]:
+    def poll_keys() -> str | None:
         if headless:
             return None
         if cv2.getWindowProperty(WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
@@ -98,7 +98,7 @@ def _build_renderer(args: argparse.Namespace, headless: bool):
     return render, poll_keys, state
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.list_cameras:
@@ -114,7 +114,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     try:
         config = load_config(args.config)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, TypeError) as exc:
         print(f"focus-assistance: {exc}", file=sys.stderr)
         return 2
 

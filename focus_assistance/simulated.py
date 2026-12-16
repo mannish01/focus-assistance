@@ -9,7 +9,6 @@ preview window; it is not a computer-vision demo in itself.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from .engine import Observation
 
@@ -119,7 +118,7 @@ class SimulatedSource:
         except ImportError as exc:  # pragma: no cover - dependency check
             raise RuntimeError("numpy is required for the simulated preview") from exc
         try:
-            import cv2  # noqa: F401
+            import cv2
         except ImportError as exc:  # pragma: no cover - dependency check
             raise RuntimeError("opencv is required for the simulated preview") from exc
 
@@ -142,7 +141,6 @@ class SimulatedSource:
         return None
 
     def _draw(self) -> None:
-        np = self._np
         cv2 = self._cv2
         width, height = self._width, self._height
         frame = self._frame
