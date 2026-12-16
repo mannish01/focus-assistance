@@ -163,7 +163,11 @@ def draw_hud(
 
     # Alert banner, upper centre.
     if distracted:
-        message = MESSAGES.get(output.reasons[0], "Return to your task.") if output.reasons else "Return to your task."
+        message = (
+            MESSAGES.get(output.reasons[0], "Return to your task.")
+            if output.reasons
+            else "Return to your task."
+        )
         banner_w = min(640, max(380, width - 120))
         x1 = (width - banner_w) // 2
         x2 = x1 + banner_w

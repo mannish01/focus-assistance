@@ -71,9 +71,7 @@ class WebcamPerception:
             import mediapipe as mp
             from ultralytics import YOLO
         except ImportError as exc:
-            raise RuntimeError(
-                "missing dependencies; install with: pip install -e ."
-            ) from exc
+            raise RuntimeError("missing dependencies; install with: pip install -e .") from exc
 
         self._cv2 = cv2
         self._mesh = mp.solutions.face_mesh.FaceMesh(
@@ -157,9 +155,7 @@ class WebcamPerception:
         return Observation(
             face_present=True,
             ear=min(left_ear, right_ear),
-            gaze_offset=_gaze_offset(
-                face_landmarks, image.shape[1], image.shape[0]
-            ),
+            gaze_offset=_gaze_offset(face_landmarks, image.shape[1], image.shape[0]),
             phone_confidence=self._phone_confidence,
             phone_area=self._phone_area,
         )

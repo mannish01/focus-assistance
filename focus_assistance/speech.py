@@ -22,9 +22,7 @@ class Speech:
         self._queue: queue.Queue[str | None] = queue.Queue()
         self._thread: threading.Thread | None = None
         if enabled:
-            self._thread = threading.Thread(
-                target=self._worker, name="focus-tts", daemon=True
-            )
+            self._thread = threading.Thread(target=self._worker, name="focus-tts", daemon=True)
             self._thread.start()
 
     def say(self, message: str) -> None:

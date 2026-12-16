@@ -196,10 +196,7 @@ class SimulatedSource:
                 cv2.circle(frame, (ex, ey), 10, (245, 245, 245), -1)
                 cv2.circle(frame, (ex + offset, ey), 4, (24, 24, 24), -1)
 
-        if (
-            self._observation.phone_confidence >= 0.45
-            and self._observation.phone_area >= 0.006
-        ):
+        if self._observation.phone_confidence >= 0.45 and self._observation.phone_area >= 0.006:
             px = int(width * 0.72)
             py = int(height * 0.60)
             pw = int(width * 0.075)

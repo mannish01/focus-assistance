@@ -43,14 +43,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="run on a scripted synthetic scene instead of a camera",
     )
     parser.add_argument("--headless", action="store_true", help="no preview window")
-    parser.add_argument("--max-frames", type=int, default=0, help="stop after N frames (0 = until quit)")
+    parser.add_argument(
+        "--max-frames", type=int, default=0, help="stop after N frames (0 = until quit)"
+    )
     parser.add_argument("--fps", type=int, default=30, help="capture / demo frame rate")
     parser.add_argument("--width", type=int, default=1280, help="capture width")
     parser.add_argument("--height", type=int, default=720, help="capture height")
     parser.add_argument("--model", default="yolov8n.pt", help="YOLO model name or path")
     parser.add_argument("--phone-interval", type=int, default=2, help="run YOLO every N frames")
     parser.add_argument("--config", type=Path, default=None, help="path to a JSON config")
-    parser.add_argument("--log", type=Path, default=Path("session.csv"), help="CSV session log ('-' disables)")
+    parser.add_argument(
+        "--log", type=Path, default=Path("session.csv"), help="CSV session log ('-' disables)"
+    )
     parser.add_argument("--no-audio", action="store_true", help="disable spoken alerts")
     parser.add_argument("--screenshot", type=Path, default=None, help="save a HUD screenshot")
     parser.add_argument(
@@ -59,7 +63,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=11.0,
         help="time at which to save --screenshot",
     )
-    parser.add_argument("--list-cameras", action="store_true", help="list openable cameras and exit")
+    parser.add_argument(
+        "--list-cameras", action="store_true", help="list openable cameras and exit"
+    )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return parser
 
@@ -189,4 +195,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         source.release()
         perception.release()
         if args.screenshot and not screenshot_state["saved"]:
-            print("focus-assistance: screenshot not captured (session ended too early).", file=sys.stderr)
+            print(
+                "focus-assistance: screenshot not captured (session ended too early).",
+                file=sys.stderr,
+            )
