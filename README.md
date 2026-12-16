@@ -51,7 +51,7 @@ signals — not video or face images.
 
 ## Quick start
 
-Requires Python 3.10+ (3.10–3.13 is the sweet spot for the ML wheels), `pip`, and a camera
+Requires Python 3.10+ (3.10–3.12 is the safest for the MediaPipe wheels), `pip`, and a camera
 for live use.
 
 ```bash
