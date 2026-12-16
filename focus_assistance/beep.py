@@ -21,18 +21,21 @@ __all__ = ["Beep"]
 _DEVNULL = subprocess.DEVNULL
 
 
-def _write_wav(path: str) -> None:
-    """Write a short 880 Hz beep with fade in/out so it does not click."""
+def _write_wav(path: str, urgent: bool = False) -> None:
+    """Write a beep with fade in/out; urgent is a two-tone wake pattern."""
 
     rate = 44100
-    duration = 0.18
-    frequency = 880.0
+    plan = [(880.0, 0.18)] if not urgent else [(880.0, 0.18), (0.0, 0.12), (660.0, 0.30)]
     frames = bytearray()
-    for index in range(int(rate * duration)):
-        t = index / rate
-        envelope = min(1.0, t / 0.01, (duration - t) / 0.03)
-        value = int(0.45 * 32767 * math.sin(2.0 * math.pi * frequency * t) * max(0.0, envelope))
-        frames += struct.pack("<h", value)
+    for frequency, duration in plan:
+        if frequency == 0.0:
+            frames += b"\x00\x00" * int(rate * duration)
+            continue
+        for index in range(int(rate * duration)):
+            t = index / rate
+            envelope = min(1.0, t / 0.01, (duration - t) / 0.03)
+            value = int(0.45 * 32767 * math.sin(2.0 * math.pi * frequency * t) * max(0.0, envelope))
+            frames += struct.pack("<h", value)
     with wave.open(path, "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
@@ -81,8 +84,9 @@ class Beep:
         self._cooldown = cooldown
         self._last = 0.0
         self._wav_path: str | None = None
+        self._urgent_wav_path: str | None = None
 
-    def play(self) -> None:
+    def play(self, urgent: bool = False) -> None:
         if not self._enabled:
             return
         now = time.monotonic()
@@ -90,11 +94,18 @@ class Beep:
             return
         self._last = now
         try:
-            self._player(self._wav())
+            self._player(self._wav(urgent))
         except Exception:  # noqa: BLE001,S110
             pass
 
-    def _wav(self) -> str:
+    def _wav(self, urgent: bool = False) -> str:
+        if urgent:
+            if self._urgent_wav_path is None:
+                fd, path = tempfile.mkstemp(prefix="focus-beep-", suffix=".wav")
+                os.close(fd)
+                _write_wav(path, urgent=True)
+                self._urgent_wav_path = path
+            return self._urgent_wav_path
         if self._wav_path is None:
             fd, path = tempfile.mkstemp(prefix="focus-beep-", suffix=".wav")
             os.close(fd)

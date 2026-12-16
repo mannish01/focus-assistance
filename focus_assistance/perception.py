@@ -48,6 +48,21 @@ def _gaze_offset(landmarks, width: int, height: int) -> float:
     return max(-1.0, min(1.0, offset))
 
 
+def _largest_face(landmarks_list: list[list[object]]) -> list[object] | None:
+    """Pick the largest face when a mirror/photo/second person is in view."""
+
+    best = None
+    best_area = 0.0
+    for landmarks in landmarks_list:
+        xs = [landmarks[index].x for index in (10, 152, 234, 454)]
+        ys = [landmarks[index].y for index in (10, 152, 234, 454)]
+        area = (max(xs) - min(xs)) * (max(ys) - min(ys))
+        if area > best_area:
+            best_area = area
+            best = landmarks
+    return best
+
+
 class WebcamPerception:
     """Turns a BGR frame into an :class:`Observation`.
 
@@ -77,7 +92,7 @@ class WebcamPerception:
         self._cv2 = cv2
         self._mesh = mp.solutions.face_mesh.FaceMesh(
             static_image_mode=False,
-            max_num_faces=1,
+            max_num_faces=3,
             refine_landmarks=True,
             min_detection_confidence=0.5,
             min_tracking_confidence=0.5,
@@ -171,7 +186,7 @@ class WebcamPerception:
         face_landmarks = None
         result = self._mesh.process(self._cv2.cvtColor(image, self._cv2.COLOR_BGR2RGB))
         if result.multi_face_landmarks:
-            face_landmarks = result.multi_face_landmarks[0].landmark
+            face_landmarks = _largest_face([face.landmark for face in result.multi_face_landmarks])
 
         if self._phone_tick % self._phone_interval == 0:
             confidence, area, box = self._detect_phone(image)

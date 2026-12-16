@@ -1,6 +1,6 @@
 import pytest
 
-from focus_assistance.perception import LEFT_EYE, _eye_aspect_ratio, _gaze_offset
+from focus_assistance.perception import LEFT_EYE, _eye_aspect_ratio, _gaze_offset, _largest_face
 
 
 class Landmark:
@@ -28,6 +28,14 @@ def test_eye_aspect_ratio_known_value():
         }
     )
     assert _eye_aspect_ratio(landmarks, LEFT_EYE) == pytest.approx(0.25)
+
+
+def test_largest_face_is_selected():
+    small = landmarks_with({10: (0.1, 0.1), 152: (0.2, 0.2), 234: (0.15, 0.3), 454: (0.25, 0.3)})
+    large = landmarks_with({10: (0.3, 0.3), 152: (0.8, 0.8), 234: (0.35, 0.9), 454: (0.9, 0.9)})
+    assert _largest_face([small, large]) is large
+    assert _largest_face([large, small]) is large
+    assert _largest_face([]) is None
 
 
 def test_gaze_offset_is_nose_over_face_width():

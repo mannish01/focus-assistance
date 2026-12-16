@@ -10,6 +10,12 @@ from .engine import Distraction, FocusState, Observation
 __all__ = ["SessionLogger"]
 
 
+def _box(value: tuple[float, float, float, float] | None) -> str:
+    if value is None:
+        return ""
+    return ";".join(f"{v:.3f}" for v in value)
+
+
 class SessionLogger:
     """Writes one CSV row per processed frame."""
 
@@ -22,6 +28,8 @@ class SessionLogger:
         "phone_confidence",
         "phone_area",
         "eye_contrast",
+        "face_box",
+        "eye_box",
         "alert",
         "suppressed",
         "muted",
@@ -68,6 +76,8 @@ class SessionLogger:
                 "eye_contrast": (
                     "" if observation.eye_contrast is None else f"{observation.eye_contrast:.2f}"
                 ),
+                "face_box": _box(observation.face_box),
+                "eye_box": _box(observation.eye_box),
                 "alert": alert,
                 "suppressed": suppressed,
                 "muted": muted,

@@ -39,5 +39,5 @@ def test_headless_session_logs_alerts(tmp_path):
     assert len(lines) == 1001  # header + 1000 frames
     body = "\n".join(lines[1:])
     assert "Phone detected for 5 seconds. Put it away." in body
-    assert "Eyes closed for 10 seconds. Wake up and focus." in body
+    assert "Sleeping detected for 10 seconds. Wake him up." in body
     assert "Looking away for 5 seconds. Return to your task." in body

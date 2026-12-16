@@ -66,7 +66,7 @@ def test_eyes_closed_alerts_after_debounce():
     output = run(engine, make_obs(ear=0.12), 1.6)
     assert output.alert is not None
     assert output.alert.distraction is Distraction.EYES_CLOSED
-    assert output.alert.message == "Eyes closed for 10 seconds. Wake up and focus."
+    assert output.alert.message == "Sleeping detected for 10 seconds. Wake him up."
 
 
 def test_eye_open_before_debounce_does_not_alert():
@@ -203,6 +203,20 @@ def test_eye_contrast_fallback_detects_closed_lids():
     for index in range(20):
         # EAR stays high (landmark/feed issue) but the eye crop goes flat.
         output = engine.observe(make_obs(ear=0.33, contrast=15.0), 2.0 + index * 0.1)
+        if alert is None and output.alert is not None:
+            alert = output.alert
+    assert alert is not None
+    assert alert.distraction is Distraction.EYES_CLOSED
+
+
+def test_eye_contrast_fallback_catches_mild_closure():
+    engine = make_engine()
+    for index in range(20):  # calibrate open-eye contrast
+        engine.observe(make_obs(ear=0.33, contrast=40.0), index * 0.1)
+    alert = None
+    for index in range(20):
+        # A 22% contrast drop: above the old 25% cutoff, below the new 15%.
+        output = engine.observe(make_obs(ear=0.33, contrast=31.0), 2.0 + index * 0.1)
         if alert is None and output.alert is not None:
             alert = output.alert
     assert alert is not None

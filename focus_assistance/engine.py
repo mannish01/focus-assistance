@@ -38,7 +38,7 @@ class Distraction(str, Enum):
 
 MESSAGES = {
     Distraction.NO_FACE: "Step back into the camera.",
-    Distraction.EYES_CLOSED: "Eyes closed for 10 seconds. Wake up and focus.",
+    Distraction.EYES_CLOSED: "Sleeping detected for 10 seconds. Wake him up.",
     Distraction.LOOKING_AWAY: "Looking away for 5 seconds. Return to your task.",
     Distraction.PHONE: "Phone detected for 5 seconds. Put it away.",
 }
@@ -221,7 +221,7 @@ class FocusEngine:
                     baseline = statistics.median(value for value, _ in self._open_contrast)
                 if baseline is not None:
                     self._contrast_window.append(
-                        (1.0 if observation.eye_contrast < baseline * 0.75 else 0.0, now)
+                        (1.0 if observation.eye_contrast < baseline * 0.85 else 0.0, now)
                     )
                     self._prune(self._contrast_window, now, 0.6)
                     contrast_closed = self._ratio(self._contrast_window) >= 0.5

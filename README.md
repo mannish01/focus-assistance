@@ -41,7 +41,7 @@
 Focus Assistance is a real-time desk monitor. It watches the camera, decides whether you
 look focused, and responds with a visual banner and a spoken nudge when you don't.
 
-- **Eyes closed** — detects sustained eye closure (drowsiness or a long blink) using EAR plus an eye-crop contrast fallback, and says *"Eyes closed for 10 seconds. Wake up and focus."*
+- **Eyes closed** — detects sustained eye closure (drowsiness or a long blink) using EAR plus an eye-crop contrast fallback, and says *"Sleeping detected for 10 seconds. Wake him up."* with a distinct two-tone beep.
 - **Looking away** — detects a sustained sideways head/gaze shift and says *"Looking away for 5 seconds. Return to your task."*
 - **Phone detected** — finds a phone with a lightweight object detector and says *"Phone detected for 5 seconds. Put it away."*
 - **No face** — notices when you step out of frame and says *"Step back into the camera."*
@@ -155,7 +155,7 @@ a signal has been continuously active:
 
 | Signal | Rule | Delay |
 | --- | --- | --- |
-| Eyes closed | EAR below a personal threshold (default 0.22, based on your open-eye baseline) for at least half of the last 0.6 s, or the eye crop losing a quarter of its contrast | 10.0 s |
+| Eyes closed | EAR below a personal threshold (default 0.22, based on your open-eye baseline) for at least half of the last 0.6 s, or the eye crop losing at least 15% of its contrast | 10.0 s |
 | Looking away | \|nose offset\| above 0.22 for at least half of the last 0.6 s | 5.0 s |
 | Phone | confidence ≥ 0.45 and box area ≥ 0.6% | 5.0 s |
 | No face | no face track for 3.0 s | 3.0 s |
@@ -176,8 +176,8 @@ while the spoken alert waits for sustained evidence.
 - The HUD shows a status chip, the active reason, three signal bars, and an alert banner.
 - A phone is outlined in green as soon as YOLO sees it; closed eyes get a green eye box and a
   thin face outline (the debug view shows the EAR limit and the eye-crop contrast).
-- Every alert plays a short local beep (generated on the fly, no audio files) and, if TTS is
-  available, a spoken nudge on a worker thread.
+- Every alert plays a short local beep (generated on the fly, no audio files); sleeping alerts use a
+  distinct two-tone wake pattern. If TTS is available, a spoken nudge plays on a worker thread.
 - Every frame is appended to `session.csv` with timestamps, state, reasons, raw signals,
   alert text, and the measured FPS.
 
@@ -299,7 +299,7 @@ The suite covers the engine's debounce/hysteresis behavior, blink/spike rejectio
 priority when several signals are active, cooldown and rate limiting, reset, config
 validation, the scripted scenario, a headless 1000-frame session that must log real
 alerts, landmark math, the beep player/rate limit, and the CLI end to end. The HUD smoke
-test skips automatically when OpenCV isn't installed. There are 32 tests.
+test skips automatically when OpenCV isn't installed. There are 34 tests.
 
 GitHub Actions runs the tests on Python 3.10 and 3.12 on every push and pull request.
 

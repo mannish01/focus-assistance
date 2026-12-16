@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 
 from .beep import Beep
-from .engine import FocusEngine
+from .engine import Distraction, FocusEngine
 from .session_logger import SessionLogger
 from .speech import Speech
 
@@ -109,7 +109,7 @@ class Session:
 
             if output.alert is not None and not self._muted:
                 if self._beep is not None:
-                    self._beep.play()
+                    self._beep.play(urgent=(output.alert.distraction is Distraction.EYES_CLOSED))
                 if self._speech is not None:
                     self._speech.say(output.alert.message)
 

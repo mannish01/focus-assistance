@@ -31,3 +31,13 @@ def test_beep_is_rate_limited():
     beep.play()
     beep.play()
     assert len(played) == 1
+
+
+def test_urgent_beep_is_a_two_tone_wake_pattern():
+    played = []
+    beep = Beep(enabled=True, player=played.append, cooldown=100.0)
+    beep.play(urgent=True)
+    assert len(played) == 1
+    with wave.open(played[0], "rb") as wav:
+        duration = wav.getnframes() / wav.getframerate()
+        assert 0.55 < duration < 0.70
